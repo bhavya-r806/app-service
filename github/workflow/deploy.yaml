@@ -1,0 +1,44 @@
+name: Terraform + .NET Deploy
+on:
+  push:
+    branches:
+      - main
+env:
+  AZURE_WEBAPP_NAME: bhavya-dotnetapp
+  DOTNET_VERSION: '6.0.x' # Change if using another version
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+      - name: Terraform Init
+        working-directory: ./terraform
+        run: terraform init
+      - name: Terraform Plan
+        working-directory: ./terraform
+        run: terraform plan
+      - name: Terraform Apply
+        working-directory: ./terraform
+        run: terraform apply -auto-approve
+      - name: Login to Azure
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Restore dependencies
+        run: dotnet restore ./MyWebApp
+      - name: Build
+        run: dotnet build ./MyWebApp --configuration Release
+      - name: Publish
+        run: dotnet publish ./MyWebApp -c Release -o ./MyWebApp/publish
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v2
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          package: ./MyWebApp/publish
